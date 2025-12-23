@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Список книг</title>
+    <link href="https://maxcdn.bootstrapcdn.com/bootstrap/3.3.7/css/bootstrap.min.css" rel="stylesheet" />
+</head>
+<body>
+    <div class="container">
+        <h2>Список книг</h2>
+        <form name="bookForm">
+            <input type="hidden" name="id" value="0" />
+            <div class="form-group">
+                <label for="title">Назва книги:</label>
+                <input class="form-control" name="title" />
+            </div>
+            <div class="form-group">
+                <label for="author">Автор:</label>
+                <input class="form-control" name="author" />
+            </div>
+            <div class="panel-body">
+                <button type="submit" class="btn btn-sm btn-primary">Зберегти</button>
+                <a id="reset" class="btn btn-sm btn-primary">Скинути</a>
+            </div>
+        </form>
+        <table class="table table-condensed table-striped table-bordered">
+            <thead><tr><th>Id</th><th>Назва</th><th>Автор</th><th></th></tr></thead>
+            <tbody>
+            </tbody>
+        </table>
+    </div>
+
+    <script>
+        // Отримання всіх книг
+        async function GetBooks() {
+            const response = await fetch("/api/books", {
+                method: "GET",
+                headers: { "Accept": "application/json" }
+            });
+            if (response.ok === true) {
+                const books = await response.json();
+                let rows = document.querySelector("tbody");
+                books.forEach(book => {
+                    rows.append(row(book));
+                });
+            }
+        }
+        
+        // Отримання однієї книги
+        async function GetBook(id) {
+            const response = await fetch("/api/books/" + id, {
+                method: "GET",
+                headers: { "Accept": "application/json" }
+            });
+            if (response.ok === true) {
+                const book = await response.json();
+                const form = document.forms["bookForm"];
+                form.elements["id"].value = book._id;
+                // Заповнюємо форму новими полями
+                form.elements["title"].value = book.title;
+                form.elements["author"].value = book.author;
+            }
+        }
+
+        // Створення книги
+        async function CreateBook(bookTitle, bookAuthor) {
+            const response = await fetch("api/books", {
+                method: "POST",
+                headers: { "Accept": "application/json", "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    title: bookTitle,
+                    author: bookAuthor
+                })
+            });
+            if (response.ok === true) {
+                const book = await response.json();
+                reset();
+                document.querySelector("tbody").append(row(book));
+            }
+        }
+
+        // Редагування книги
+        async function EditBook(bookId, bookTitle, bookAuthor) {
+            const response = await fetch("api/books", {
+                method: "PUT",
+                headers: { "Accept": "application/json", "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    id: bookId,
+                    title: bookTitle,
+                    author: bookAuthor
+                })
+            });
+            if (response.ok === true) {
+                const book = await response.json();
+                reset();
+                document.querySelector("tr[data-rowid='" + book._id + "']").replaceWith(row(book));
+            }
+        }
+
+        // Видалення книги
+        async function DeleteBook(id) {
+            const response = await fetch("/api/books/" + id, {
+                method: "DELETE",
+                headers: { "Accept": "application/json" }
+            });
+            if (response.ok === true) {
+                const book = await response.json();
+                document.querySelector("tr[data-rowid='" + book._id + "']").remove();
+            }
+        }
+
+        function reset() {
+            const form = document.forms["bookForm"];
+            form.reset();
+            form.elements["id"].value = 0;
+        }
+
+        function row(book) {
+            const tr = document.createElement("tr");
+            tr.setAttribute("data-rowid", book._id);
+
+            const idTd = document.createElement("td");
+            idTd.append(book._id);
+            tr.append(idTd);
+
+            const titleTd = document.createElement("td");
+            titleTd.append(book.title); // Виводимо title
+            tr.append(titleTd);
+
+            const authorTd = document.createElement("td");
+            authorTd.append(book.author); // Виводимо author
+            tr.append(authorTd);
+
+            const linksTd = document.createElement("td");
+
+            const editLink = document.createElement("a");
+            editLink.setAttribute("data-id", book._id);
+            editLink.setAttribute("style", "cursor:pointer;padding:15px;");
+            editLink.append("Змінити");
+            editLink.addEventListener("click", e => {
+                e.preventDefault();
+                GetBook(book._id);
+            });
+            linksTd.append(editLink);
+
+            const removeLink = document.createElement("a");
+            removeLink.setAttribute("data-id", book._id);
+            removeLink.setAttribute("style", "cursor:pointer;padding:15px;");
+            removeLink.append("Видалити");
+            removeLink.addEventListener("click", e => {
+                e.preventDefault();
+                DeleteBook(book._id);
+            });
+
+            linksTd.append(removeLink);
+            tr.appendChild(linksTd);
+
+            return tr;
+        }
+
+        document.getElementById("reset").addEventListener("click", function (e) {
+            e.preventDefault();
+            reset();
+        })
+
+        document.forms["bookForm"].addEventListener("submit", e => {
+            e.preventDefault();
+            const form = document.forms["bookForm"];
+            const id = form.elements["id"].value;
+            const title = form.elements["title"].value;
+            const author = form.elements["author"].value;
+            if (id == 0)
+                CreateBook(title, author);
+            else
+                EditBook(id, title, author);
+        });
+
+        GetBooks();
+    </script>
+</body>
+</html>
